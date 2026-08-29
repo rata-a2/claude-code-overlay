@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>cc-overlay sound</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161b; color: #ECEFF4;
+         font: 13px/1.6 "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
+  .wrap { padding: 22px 26px 60px; max-width: 720px; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+       color: #6B7482; margin: 22px 0 8px; font-weight: 600; }
+  p.note { color: #8b94a3; margin: 0 0 12px; }
+  .row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  button { font: inherit; font-size: 12px; padding: 6px 14px; border-radius: 6px;
+           border: 1px solid #333a45; background: #1c2029; color: #cfd6e2; cursor: pointer; }
+  button:hover { background: #262c37; border-color: #47505f; }
+  button.big { min-width: 130px; font-weight: 600; }
+  .kind { display: inline-block; min-width: 90px; color: #9AA3B2;
+          font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+  .meta { color: #6B7482; font-size: 11px; font-family: "Cascadia Mono", Consolas, monospace; }
+  input[type=range] { width: 220px; }
+  canvas { display: block; background: #0f1116; border: 1px solid #242a33;
+           border-radius: 6px; margin-top: 4px; }
+  .bad { color: #F4614A; }
+  .ok { color: #6FD08C; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2>効果音</h2>
+  <p class="note">音源ファイルは無く、Web Audio でその場で合成している。
+     波形は実際に鳴らすのと同じ組み立てを OfflineAudioContext で描いたもの。</p>
+
+  <div class="row">
+    <label>音量 <input id="vol" type="range" min="0" max="100" value="35"></label>
+    <span class="meta" id="volNum">35%</span>
+    <button id="all">ぜんぶ順に鳴らす</button>
+  </div>
+
+  <div id="list"></div>
+
+  <h2>サーバ経由でも試す</h2>
+  <p class="note">/cue に投げると、開いている全部のバー（本物のオーバーレイ含む）で鳴る。
+     実際に届くかの確認はこちら。</p>
+  <div class="row" id="remote"></div>
+</div>
+
+<script src="./sound.js"></script>
+<script>
+(async () => {
+  const S = window.CCSound;
+  const list = document.getElementById('list');
+  const remote = document.getElementById('remote');
+
+  // 設定の音量ではなく、このページのスライダで聴く
+  const vol = document.getElementById('vol');
+  const volNum = document.getElementById('volNum');
+  const applyVol = () => {
+    S.configure({ enabled: true, volume: vol.value / 100 });
+    volNum.textContent = vol.value + '%';
+  };
+  vol.oninput = applyVol;
+  applyVol();
+
+  for (const kind of S.kinds()) {
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    const b = document.createElement('button');
+    b.className = 'big';
+    b.textContent = '▶ ' + kind;
+    b.onclick = () => S.play(kind, true);     // force: 設定で切っていても鳴らす
+    row.appendChild(b);
+
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    row.appendChild(meta);
+
+    const cv = document.createElement('canvas');
+    cv.width = 420; cv.height = 44;
+    row.appendChild(cv);
+
+    list.appendChild(row);
+
+    // 波形を描く。無音になっていないかがここで分かる
+    const r = await S.render(kind);
+    if (!r) { meta.textContent = 'render 不可'; continue; }
+    meta.innerHTML = `${r.notes}音 / ${r.audibleSec.toFixed(2)}s / peak ` +
+      `<span class="${r.peak > 0.01 ? 'ok' : 'bad'}">${r.peak.toFixed(3)}</span>`;
+
+    const g = cv.getContext('2d');
+    g.strokeStyle = '#6FD3D9';
+    g.lineWidth = 1;
+    g.beginPath();
+    const buf = (await S.pcm(kind, 22050)).data;
+    const n = buf.length;
+    for (let x = 0; x < cv.width; x++) {
+      const i0 = Math.floor((x / cv.width) * n);
+      const i1 = Math.floor(((x + 1) / cv.width) * n);
+      let peak = 0;
+      for (let i = i0; i < i1; i++) peak = Math.max(peak, Math.abs(buf[i]));
+      const h = peak * (cv.height / 2 - 2);
+      g.moveTo(x + 0.5, cv.height / 2 - h);
+      g.lineTo(x + 0.5, cv.height / 2 + h);
+    }
+    g.stroke();
+  }
+
+  document.getElementById('all').onclick = async () => {
+    for (const k of S.kinds()) {
+      S.play(k, true);
+      await new Promise((r) => setTimeout(r, 900));
+    }
+  };
+
+  for (const kind of S.kinds()) {
+    const b = document.createElement('button');
+    b.textContent = kind;
+    b.onclick = () => fetch('/cue', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind }),
+    });
+    remote.appendChild(b);
+  }
+})();
+</script>
+</body>
+</html>

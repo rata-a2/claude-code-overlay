@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cc-overlay</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- 並びは 左=今の動き / 中央=依頼と履歴 / 右=数値 の3群。
+       幅が足りなくなったら右の弱いものから落ちる（style.css の @container 参照） -->
+  <div class="bar" id="bar" data-state="asleep">
+    <!-- 承認待ちのときだけ光る層。opacity だけを動かす -->
+    <div class="attention" aria-hidden="true"></div>
+    <div class="edge" aria-hidden="true"></div>
+
+    <!-- 32px ではアンテナ先端の色が数pxしか無く読めない。
+         アクセント色の暈しを後ろに敷いて、マスコット自体を状態の手掛かりにする -->
+    <div class="mascot" id="mascot" aria-hidden="true">
+      <div class="halo"></div>
+    </div>
+
+    <div class="label" id="label">休止中</div>
+
+    <div class="tool" id="tool" hidden>
+      <span class="tool-name" id="toolName"></span>
+      <span class="tool-brief" id="toolBrief"></span>
+    </div>
+
+    <!-- どのセッションか -->
+    <div class="what" id="what" hidden>
+      <span class="sname" id="sname"></span>
+      <span class="place" id="place"></span>
+    </div>
+
+    <!-- そのターンでユーザが頼んだこと。空きはここが伸びて埋める -->
+    <div class="ask" id="ask" hidden></div>
+
+    <div class="spacer"></div>
+
+    <!-- このターンで呼んだツールの並び。
+         右詰めで、幅が余っているぶんだけ古い履歴まで見える -->
+    <div class="trail" id="trail" hidden></div>
+
+    <!-- 他セッション -->
+    <div class="peers" id="peers" hidden></div>
+
+    <!-- 数値 -->
+    <div class="meters">
+      <div class="pr" id="pr" hidden></div>
+
+      <div class="diff" id="diff" hidden>
+        <span class="add" id="diffAdd"></span>
+        <span class="del" id="diffDel"></span>
+      </div>
+
+      <div class="gauge" id="gauge" hidden>
+        <span class="gauge-cap">ctx</span>
+        <span class="gauge-track"><span class="gauge-fill" id="gaugeFill"></span></span>
+        <span class="gauge-num" id="gaugeNum">--</span>
+      </div>
+
+      <div class="gauge lim" id="limit" hidden>
+        <span class="gauge-cap">5h</span>
+        <span class="gauge-track"><span class="gauge-fill" id="limitFill"></span></span>
+        <span class="gauge-num" id="limitNum">--</span>
+        <span class="reset" id="limitReset"></span>
+      </div>
+
+      <div class="cost" id="cost" hidden></div>
+      <div class="elapsed" id="elapsed" hidden></div>
+      <div class="badges" id="badges" hidden></div>
+      <div class="model" id="model" hidden></div>
+    </div>
+
+    <div class="conn" id="conn" title="サーバ接続"></div>
+  </div>
+
+  <script src="./sound.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

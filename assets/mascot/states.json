@@ -1,0 +1,105 @@
+{
+  "fps": 24,
+  "frameSize": 256,
+  "states": {
+    "asleep": {
+      "frames": 60,
+      "durationMs": 2500,
+      "loop": true,
+      "next": null,
+      "accent": "#4E5F86",
+      "trigger": "セッション無し（寝ている）",
+      "sheet": "M_asleep/sheet.png",
+      "sheetWidth": 15360,
+      "webm": "M_asleep/alpha_0001-0060.webm"
+    },
+    "sleep": {
+      "frames": 30,
+      "durationMs": 1250,
+      "loop": false,
+      "next": "asleep",
+      "accent": "#63769E",
+      "trigger": "SessionEnd（寝入る・一発）",
+      "sheet": "M_sleep/sheet.png",
+      "sheetWidth": 7680,
+      "webm": "M_sleep/alpha_0001-0030.webm"
+    },
+    "wake": {
+      "frames": 28,
+      "durationMs": 1167,
+      "loop": false,
+      "next": "idle",
+      "accent": "#6FD3D9",
+      "trigger": "SessionStart（起きる・一発）",
+      "sheet": "M_wake/sheet.png",
+      "sheetWidth": 7168,
+      "webm": "M_wake/alpha_0001-0028.webm"
+    },
+    "idle": {
+      "frames": 48,
+      "durationMs": 2000,
+      "loop": true,
+      "next": null,
+      "accent": "#6FD3D9",
+      "trigger": "Stop 後（待機）",
+      "sheet": "M_idle/sheet.png",
+      "sheetWidth": 12288,
+      "webm": "M_idle/alpha_0001-0048.webm"
+    },
+    "thinking": {
+      "frames": 32,
+      "durationMs": 1333,
+      "loop": true,
+      "next": null,
+      "accent": "#9B8CF0",
+      "trigger": "UserPromptSubmit（考え中）",
+      "sheet": "M_thinking/sheet.png",
+      "sheetWidth": 8192,
+      "webm": "M_thinking/alpha_0001-0032.webm"
+    },
+    "working": {
+      "frames": 24,
+      "durationMs": 1000,
+      "loop": true,
+      "next": null,
+      "accent": "#F5B94F",
+      "trigger": "PreToolUse（作業中）",
+      "sheet": "M_working/sheet.png",
+      "sheetWidth": 6144,
+      "webm": "M_working/alpha_0001-0024.webm"
+    },
+    "approval": {
+      "frames": 24,
+      "durationMs": 1000,
+      "loop": true,
+      "next": null,
+      "accent": "#F4614A",
+      "trigger": "Notification:permission_prompt / PermissionRequest（承認待ち）",
+      "sheet": "M_approval/sheet.png",
+      "sheetWidth": 6144,
+      "webm": "M_approval/alpha_0001-0024.webm"
+    },
+    "done": {
+      "frames": 18,
+      "durationMs": 750,
+      "loop": false,
+      "next": "idle",
+      "accent": "#4FC96A",
+      "trigger": "Stop の瞬間（完了・一発）",
+      "sheet": "M_done/sheet.png",
+      "sheetWidth": 4608,
+      "webm": "M_done/alpha_0001-0018.webm"
+    },
+    "error": {
+      "frames": 36,
+      "durationMs": 1500,
+      "loop": true,
+      "next": null,
+      "accent": "#9C6B70",
+      "trigger": "PostToolUseFailure / StopFailure（エラー）",
+      "sheet": "M_error/sheet.png",
+      "sheetWidth": 9216,
+      "webm": "M_error/alpha_0001-0036.webm"
+    }
+  }
+}

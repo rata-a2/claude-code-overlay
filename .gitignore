@@ -1,0 +1,12 @@
+node_modules/
+
+# 環境ごとに作られるもの
+cc-overlay.lnk
+assets/cc-overlay.ico
+
+# OS / エディタ
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+*.log

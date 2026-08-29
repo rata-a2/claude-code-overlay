@@ -1,0 +1,479 @@
+/* 透過ウィンドウの上に描く。背景は bar が自前で持つ。
+   アニメーションは transform / opacity だけ。width や filter を毎フレーム変えるとレイアウトとペイントが走る。 */
+
+:root {
+  --accent: #6FD3D9;
+  --ink: #F2F5FA;
+  --ink-dim: #A9B2C1;
+  --ink-faint: #7E8898;
+  --hair: rgba(255, 255, 255, 0.13);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /* ここは /config から JS が上書きする。既定は config.js の DEFAULTS と揃える */
+  --slab-a: 0.90;
+  --idle-opacity: 0.86;
+  --active-opacity: 1;
+}
+
+* { box-sizing: border-box; }
+
+/* display を明示した要素は hidden 属性を無視してしまう。
+   .tool / .gauge / .peers は display:flex なので、これが無いと消えない。 */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font: 12px/1 "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- bar */
+.bar {
+  container: bar / inline-size;   /* 要素の出し入れをバー自身の幅で判定する */
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 0 12px 0 4px;
+  background: linear-gradient(180deg,
+      rgba(27, 30, 38, calc(var(--slab-a) * 0.94)) 0%,
+      rgba(15, 17, 22, var(--slab-a)) 100%);
+  border-bottom: 1px solid var(--hair);
+  opacity: var(--bar-opacity, var(--active-opacity));
+  transition: opacity 260ms var(--ease);
+  overflow: hidden;
+  /* 右端を空けているときだけ角を丸める。画面端まで届いているときに丸めると
+     ただの欠けに見えるので、切れているのが意図的だと分かるようにする */
+  border-bottom-right-radius: var(--bar-round-r, 0);
+}
+
+/* 待機と休止は少しだけ引く。動きを止めるのが主で、消すのが目的ではない */
+.bar[data-state="idle"],
+.bar[data-state="asleep"],
+.bar[data-state="sleep"] { --bar-opacity: var(--idle-opacity); }
+
+.bar[data-state="approval"] { --bar-opacity: 1; }
+
+/* 状態色のヘアライン。下端に一本 */
+.edge {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 1;
+  transform-origin: left center;
+  transition: background-color 300ms var(--ease), opacity 300ms var(--ease);
+}
+.bar[data-state="approval"] .edge { height: 3px; opacity: 1; }
+
+/* 承認待ちの発光。opacity だけ脈打たせる */
+.attention {
+  position: absolute;
+  inset: -40% -10%;
+  background: radial-gradient(60% 120% at 3% 100%, var(--accent) 0%, transparent 62%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms var(--ease);
+}
+.bar[data-state="approval"] .attention {
+  opacity: 0.30;
+  animation: breathe 1.5s ease-in-out infinite;
+}
+.bar[data-state="error"] .attention { opacity: 0.14; }
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.14; }
+  50%      { opacity: 0.34; }
+}
+
+/* ------------------------------------------------------------- mascot */
+.mascot {
+  position: relative;
+  flex: 0 0 auto;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+}
+/* アクセント色の暈し。マスコットの後ろに敷く。opacity と色だけ動かす */
+.mascot .halo {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 58%, var(--accent) 0%, transparent 66%);
+  opacity: 0.16;
+  transition: opacity 300ms var(--ease);
+}
+.bar[data-state="idle"] .halo,
+.bar[data-state="sleep"] .halo,
+.bar[data-state="asleep"] .halo { opacity: 0.10; }
+.bar[data-state="working"] .halo,
+.bar[data-state="thinking"] .halo { opacity: 0.26; }
+.bar[data-state="done"] .halo { opacity: 0.40; }
+.bar[data-state="error"] .halo { opacity: 0.32; }
+.bar[data-state="approval"] .halo {
+  opacity: 0.52;
+  animation: breathe-halo 1.5s ease-in-out infinite;
+}
+
+@keyframes breathe-halo {
+  0%, 100% { opacity: 0.36; }
+  50%      { opacity: 0.62; }
+}
+
+.mascot video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 140ms linear;
+  pointer-events: none;
+}
+.mascot video.on { opacity: 1; }
+
+/* -------------------------------------------------------------- items */
+.label {
+  flex: 0 0 auto;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  min-width: 3.6em;
+  transition: color 300ms var(--ease);
+}
+.bar[data-state="approval"] .label { animation: nudge 1.5s ease-in-out infinite; }
+
+@keyframes nudge {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(2px); }
+}
+
+.tool {
+  flex: 0 2 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--hair);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.tool-name {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--ink);
+}
+.tool-brief {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 46ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-dim);
+  font-family: "Cascadia Mono", Consolas, "Yu Gothic UI", monospace;
+  font-size: 11px;
+}
+
+/* --- どのセッションか ------------------------------------------------- */
+.what {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--hair);
+}
+/* 幅が足りないときに縮む順番を明示する。
+   flex-shrink の数字が大きいほど先に削られる。
+   ask > trail > place > tool の brief > sname の順に諦める。
+   セッション名は repo パスより情報量が多いので最後まで残す。 */
+.sname {
+  flex: 0 1 auto;
+  min-width: 8ch;
+  max-width: 30ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.place {
+  flex: 0 3 auto;
+  min-width: 0;
+  color: var(--ink-faint);
+  font-size: 11px;
+  max-width: 26ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* そのターンの依頼。バーの余白はここが伸びて埋める。
+   長ければ端で切る（全文は title に入れてある） */
+.ask {
+  flex: 3 5 auto;      /* 余白は一番よく吸うが、詰まったら一番先に譲る */
+  min-width: 10ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 10px;
+  border-left: 1px solid var(--hair);
+  color: var(--ink-dim);
+  font-size: 11.5px;
+}
+.ask::before {
+  content: "「";
+  color: var(--ink-faint);
+}
+.ask::after {
+  content: "」";
+  color: var(--ink-faint);
+}
+
+.pr {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--pr-line, var(--hair));
+  color: var(--pr-ink, var(--ink-dim));
+}
+
+/* 増減行数。作業量が一目で分かる */
+.diff {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-family: "Cascadia Mono", Consolas, monospace;
+}
+.diff .add { color: #6FD08C; }
+.diff .del { color: #E08A80; }
+
+/* --- ツール履歴 -------------------------------------------------------- */
+/* 左が古く右が新しい。row-reverse にして DOM は新しい順に入れる。
+   こうすると溢れたときに切れるのが左（古い側）になる。
+   幅に余裕があるぶんだけ古い履歴まで見えるので、広い画面ほど情報が増える。 */
+.trail {
+  flex: 0 3 auto;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent 0, #000 30px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30px);
+}
+.trail .step {
+  flex: 0 0 auto;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-faint);
+  border: 1px solid transparent;
+}
+.trail .step.ok { color: var(--ink-dim); }
+.trail .step.run {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.09);
+}
+.trail .step.fail {
+  color: #F0A79E;
+  border-color: rgba(240, 167, 158, 0.45);
+  background: rgba(240, 167, 158, 0.10);
+}
+
+.spacer { flex: 1 1 auto; min-width: 8px; }
+
+/* 他セッション。1体のマスコットは最優先セッションのもの。
+   残りは小さいチップで並べる —— どのプロジェクトが何をしているかまで出す */
+.peers { flex: 0 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+.peers .peer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 20ch;
+  padding: 2px 7px 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hair);
+  font-size: 10.5px;
+  color: var(--ink-dim);
+  overflow: hidden;
+}
+.peers .peer .dot {
+  flex: 0 0 auto;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--dot, #6FD3D9);
+}
+.peers .peer .who {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 承認待ちのセッションは埋もれさせない */
+.peers .peer.hot {
+  color: var(--ink);
+  border-color: var(--dot);
+  background: color-mix(in srgb, var(--dot) 16%, transparent);
+}
+/* クリックで切り替えられることを、カーソルが乗ったときだけ示す */
+.peers .peer:hover { cursor: pointer; background: rgba(255, 255, 255, 0.13); }
+.bar.pinned .mascot:hover,
+.bar.pinned .what:hover { cursor: pointer; }
+
+/* 手動で固定しているとき。自動（優先度順）と区別が付かないと事故る */
+.bar.pinned .what::before {
+  content: "📌";
+  flex: 0 0 auto;
+  font-size: 10px;
+  opacity: 0.85;
+  margin-right: -2px;
+}
+.bar.pin-overridden .what::before {
+  content: "📌→";
+  opacity: 0.5;
+}
+
+/* ------------------------------------------------------------- gauge */
+.gauge {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+.gauge-cap { letter-spacing: 0.04em; }
+.gauge-track {
+  position: relative;
+  display: block;
+  width: 64px; height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.gauge-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--gauge, #6FD3D9);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 400ms var(--ease), background-color 300ms var(--ease);
+}
+.gauge-num {
+  min-width: 3.2ch;
+  text-align: right;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 枠のリセットまで */
+.reset {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+}
+
+.meters {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--hair);
+}
+
+.cost {
+  flex: 0 0 auto;
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-family: "Cascadia Mono", Consolas, monospace;
+}
+
+/* effort / fast / thinking など、そのセッションの設定 */
+.badges { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+.badges .badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid var(--hair);
+  color: var(--ink-faint);
+}
+.badges .badge.hi { color: var(--ink-dim); border-color: rgba(255, 255, 255, 0.24); }
+
+.elapsed {
+  flex: 0 0 auto;
+  min-width: 4.2ch;
+  text-align: right;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+}
+
+.model {
+  flex: 0 0 auto;
+  color: var(--ink-faint);
+  font-size: 11px;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* サーバが落ちたら分かるように。通常は見えない */
+.conn {
+  flex: 0 0 auto;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #F4614A;
+  opacity: 0;
+  transition: opacity 200ms linear;
+}
+.conn.down { opacity: 0.9; }
+
+/* --- 幅が足りないときに落とす順番 --------------------------------------
+   狭いモニタでも「状態 / 今のツール / ctx / 経過」だけは残す。
+   viewport ではなくバー自身の幅で判定する（プレビューに並べたときも正しく効く）。
+   hidden 属性に負けないよう !important を付けている。 */
+@container bar (max-width: 1560px) { .badges { display: none !important; } }
+@container bar (max-width: 1360px) { .cost, .pr { display: none !important; } }
+@container bar (max-width: 1180px) { .gauge.lim, .diff { display: none !important; } }
+@container bar (max-width: 1020px) { .trail { display: none !important; } }
+@container bar (max-width: 880px)  { .what { display: none !important; } }
+@container bar (max-width: 760px)  { .ask, .model { display: none !important; } }
+@container bar (max-width: 620px)  { .peers { display: none !important; } }
+
+/* ブラウザで見た目を詰めるとき用（透過ウィンドウでは DevTools が開けない） */
+body.preview { background: #2b2f36; padding: 40px 0; }
+body.preview .bar { height: 38px; }

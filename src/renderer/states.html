@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>cc-overlay states</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161b; color: #ECEFF4;
+         font: 13px/1.5 "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
+  /* バーは実機と同じ幅で見たいので、囲いに max-width を掛けない */
+  .wrap { padding: 20px 24px 60px; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+       color: #6B7482; margin: 24px 0 10px; font-weight: 600; }
+  p.note { color: #8b94a3; max-width: 70ch; margin: 0 0 4px; }
+  /* 実際の表示サイズで並べる。バー上は 32px 前後なので、
+     ここで区別がつかないなら設計が間違っている */
+  .grid { display: flex; flex-wrap: wrap; gap: 14px; }
+  .cell { background: #1b1f27; border: 1px solid #262c36; border-radius: 8px;
+          padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .cell .name { font-size: 11px; color: #9AA3B2; font-family: "Cascadia Mono", Consolas, monospace; }
+  .cell .accent { width: 100%; height: 3px; border-radius: 2px; }
+  .sizes { display: flex; align-items: flex-end; gap: 10px; }
+  .sizes video { display: block; object-fit: contain; }
+  .s32 { width: 32px; height: 32px; }
+  .s48 { width: 48px; height: 48px; }
+  .s96 { width: 96px; height: 96px; }
+  .cap { font-size: 10px; color: #5d6673; text-align: center; margin-top: 2px; }
+  /* 背景を変えてアルファの抜けを確かめる */
+  .bgs { display: flex; gap: 0; border-radius: 8px; overflow: hidden; width: max-content; }
+  .bgs > div { padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .bg-light { background: #e8e4dc; }
+  .bg-dark { background: #101216; }
+  .bg-photo { background: linear-gradient(135deg, #6d7f9c, #8a7f6d); }
+  .bg-check { background: repeating-conic-gradient(#fff 0 25%, #999 0 50%) 0 0 / 12px 12px; }
+
+  .bars { display: flex; flex-direction: column; gap: 6px; }
+  .barrow { display: flex; align-items: center; gap: 12px; }
+  .bartag { width: 8ch; flex: 0 0 auto; text-align: right; font-size: 11px;
+            color: #6B7482; font-family: "Cascadia Mono", Consolas, monospace; }
+  .barhost { flex: 1 1 auto; height: 38px; border-radius: 6px; overflow: hidden;
+             background: linear-gradient(115deg, #6d7f9c 0%, #47536a 45%, #8a7f6d 100%); }
+  .barhost .bar { height: 38px; }
+  .barhost video.fill { position: absolute; inset: 0; width: 100%; height: 100%;
+                        object-fit: contain; opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2>9状態 — 実寸</h2>
+  <p class="note">バー上のマスコットは 32px 前後。この大きさで区別がつく必要がある。
+     区別の手掛かりはアンテナ先端のアクセント色 / 動きのテンポ / シルエットの3つ。</p>
+  <div class="grid" id="grid"></div>
+
+  <h2>背景ごとの抜け（アルファ確認）</h2>
+  <div class="bgs" id="bgs"></div>
+
+  <h2>バー実物 — 9状態</h2>
+  <p class="note">実際の /ui/ と同じ CSS で並べる。デスクトップの上に乗ることを想定して、
+     写真のような背景の上に置いてある。</p>
+  <div class="bars" id="bars"></div>
+</div>
+
+<script>
+(async () => {
+  const S = await fetch('/assets/mascot/states.json').then(r => r.json());
+  const grid = document.getElementById('grid');
+
+  const mk = (def, cls) => {
+    const v = document.createElement('video');
+    v.src = '/assets/mascot/' + def.webm;
+    v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+    v.className = cls;
+    return v;
+  };
+
+  for (const [name, def] of Object.entries(S.states)) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+
+    const acc = document.createElement('div');
+    acc.className = 'accent';
+    acc.style.background = def.accent;
+    cell.appendChild(acc);
+
+    const sizes = document.createElement('div');
+    sizes.className = 'sizes';
+    for (const [cls, cap] of [['s32', '32'], ['s48', '48'], ['s96', '96']]) {
+      const box = document.createElement('div');
+      box.appendChild(mk(def, cls));
+      const c = document.createElement('div');
+      c.className = 'cap'; c.textContent = cap;
+      box.appendChild(c);
+      sizes.appendChild(box);
+    }
+    cell.appendChild(sizes);
+
+    const n = document.createElement('div');
+    n.className = 'name';
+    n.textContent = `${name}  ${def.frames}f / ${def.durationMs}ms${def.loop ? '' : ' ▸' + def.next}`;
+    cell.appendChild(n);
+    grid.appendChild(cell);
+  }
+
+  const bgs = document.getElementById('bgs');
+  for (const cls of ['bg-light', 'bg-dark', 'bg-photo', 'bg-check']) {
+    const d = document.createElement('div');
+    d.className = cls;
+    for (const key of ['idle', 'approval', 'error']) d.appendChild(mk(S.states[key], 's48'));
+    bgs.appendChild(d);
+  }
+
+  // --- バー実物を9本 ------------------------------------------------------
+  // /ui/ の markup と style をそのまま借りる。見た目のズレが出ないように。
+  const html = await fetch('/ui/').then(r => r.text());
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = '/ui/style.css';
+  document.head.appendChild(link);
+
+  const LABEL = {
+    asleep: '休止中', sleep: '終了', wake: '起動', idle: '待機', thinking: '考え中',
+    working: '作業中', approval: '承認待ち', done: '完了', error: 'エラー',
+  };
+  const SAMPLE = {
+    asleep:   { live: false },
+    sleep:    { live: false },
+    wake:     { live: true, trail: [] },
+    idle:     { live: true, trail: [['Read', 'ok'], ['Bash', 'ok'], ['Edit', 'ok']] },
+    thinking: { live: true, trail: [['Read', 'ok'], ['Grep', 'ok']] },
+    working:  { live: true, tool: ['Bash', 'npm run build 2>&1 | tail -40'],
+                trail: [['Read', 'ok'], ['Grep', 'ok'], ['Edit', 'ok'], ['Bash', 'run']] },
+    approval: { live: true, tool: ['Write', 'settings.json'],
+                trail: [['Read', 'ok'], ['Edit', 'ok'], ['Write', 'run']] },
+    done:     { live: true, trail: [['Read', 'ok'], ['Edit', 'ok'], ['Bash', 'ok']] },
+    error:    { live: true, tool: ['Bash', 'npm test'],
+                trail: [['Read', 'ok'], ['Edit', 'ok'], ['Bash', 'fail']] },
+  };
+
+  // ?poster=1 で README 用の見せ方にする（バーだけを大きめの余白で並べる）
+  const poster = new URLSearchParams(location.search).has('poster');
+  if (poster) {
+    for (const n of [...document.querySelector('.wrap').children]) {
+      if (n.id !== 'bars') n.style.display = 'none';
+    }
+    document.body.style.background = '#0e1014';
+    document.querySelector('.wrap').style.padding = '22px 26px';
+    document.getElementById('bars').style.gap = '10px';
+  }
+
+  const bars = document.getElementById('bars');
+  for (const [name, def] of Object.entries(S.states)) {
+    const row = document.createElement('div');
+    row.className = 'barrow';
+
+    const tag = document.createElement('div');
+    tag.className = 'bartag';
+    tag.textContent = name;
+    row.appendChild(tag);
+
+    const host = document.createElement('div');
+    host.className = 'barhost';
+    const bar = doc.querySelector('.bar').cloneNode(true);
+    bar.dataset.state = name;
+    bar.style.setProperty('--accent', def.accent);
+    bar.querySelector('#label').textContent = LABEL[name];
+    bar.querySelector('#mascot').appendChild(mk(def, 'fill'));
+
+    const q = (sel) => bar.querySelector(sel);
+    const show = (sel, text) => { const n = q(sel); n.hidden = false; if (text != null) n.textContent = text; return n; };
+
+    const smp = SAMPLE[name];
+    if (smp.tool) {
+      show('#tool');
+      show('#toolName', smp.tool[0]);
+      show('#toolBrief', smp.tool[1]);
+    }
+    if (smp.live) {
+      show('#what');
+      show('#sname', 'バーの要素追加');
+      show('#place', 'you/cc-overlay@main');
+      show('#ask', 'いい感じだけど、要素少なくてあんまり画面を有効活用できていない気がします');
+      show('#pr', '#42');
+      show('#diff');
+      show('#diffAdd', '+412');
+      show('#diffDel', '−96');
+
+      show('#gauge');
+      q('#gaugeFill').style.transform = 'scaleX(0.63)';
+      show('#gaugeNum', '63%');
+
+      show('#limit');
+      q('#limitFill').style.transform = 'scaleX(0.41)';
+      q('#limitFill').style.setProperty('--gauge', '#8FA0C4');
+      show('#limitNum', '41%');
+      show('#limitReset', '↺2h05');
+
+      show('#cost', '$1.27');
+      show('#badges');
+      for (const [t, hi] of [['high', 1], ['fast', 1]]) {
+        const b = document.createElement('span');
+        b.className = 'badge' + (hi ? ' hi' : '');
+        b.textContent = t;
+        q('#badges').appendChild(b);
+      }
+      show('#model', 'Opus 5');
+
+      if (smp.trail && smp.trail.length) {
+        show('#trail');
+        for (const [tn, st] of smp.trail.slice().reverse()) {
+          const n = document.createElement('span');
+          n.className = 'step ' + st;
+          n.textContent = tn;
+          q('#trail').appendChild(n);
+        }
+      }
+    }
+    if (['working', 'thinking', 'approval', 'error'].includes(name)) {
+      show('#elapsed', '1:24');
+    }
+    // id が重複すると邪魔なので剥がす
+    for (const n of bar.querySelectorAll('[id]')) n.removeAttribute('id');
+
+    host.appendChild(bar);
+    row.appendChild(host);
+    bars.appendChild(row);
+  }
+})();
+</script>
+</body>
+</html>
