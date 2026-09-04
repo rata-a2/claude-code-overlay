@@ -24,8 +24,11 @@ const DENSITY = [
   { label: '不透明', slabAlpha: 1.00, idleOpacity: 1.00 },
 ];
 
-// 透過ウィンドウで GPU まわりの相性が出ることがあるので、明示的に有効側へ寄せる
-app.commandLine.appendSwitch('enable-transparent-visuals');
+// enable-transparent-visuals は Linux 向けの回避策で、Windows では要らない。
+// GPU の初期化まわりに触るスイッチなので、不要なら付けない。
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-transparent-visuals');
+}
 // 非フォーカスでも rAF を落とさない。これが無いと他アプリを触った瞬間に
 // マスコットが 1fps になる
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
